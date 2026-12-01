@@ -1,11 +1,18 @@
 #include <stdio.h>
 
-#define RES_X   100     // Image width.
-#define RES_Y   100     // Image height.
-#define VP_X    1       // Viewport width.
-#define VP_Y    1       // Viewport height.
-
 static FILE *imgf;
+
+static struct {
+// Can be set by user:
+        int             res     ;       // Resolution.
+        float           f_width ;       // Width of focal plane in render space.
+        float           f_aspect;       // Focal aspect ratio.
+        float           f_length;       // Focal length.
+// Calculated:
+        float           f_height;       // Height of focal plane in render space (calculated).
+        int             img_w   ;       // Width of output image.
+        int             img_h   ;       // Height of output image.
+} cam;
 
 struct float3 {
         float           x       ;
@@ -24,13 +31,18 @@ struct sphere {
 };
 
 static struct sphere S1 = {
-        .cnt = { 1.4f, 2.f, 4.f },
-        .rad = 1.f
+        .cnt = { 1.4f, 2.f, 3.7f },
+        .rad = 2.f
 };
         
 static struct sphere S2 = {
         .cnt = { -1.f, 0.f, 2.f },
-        .rad = 1.f
+        .rad = 2.f
+};
+
+static struct sphere S3 = {
+        .cnt = { 0.f, -0.1f, 1.f },
+        .rad = 0.4f
 };
 
 int init_img(void) {
@@ -40,7 +52,7 @@ int init_img(void) {
                 return 0;
         }
 
-        fprintf(imgf, "P3\n%d %d\n255\n", RES_X, RES_Y);
+        fprintf(imgf, "P3\n%d %d\n255\n", cam.img_w, cam.img_h);
         return 1;
 }
 
@@ -65,26 +77,40 @@ void render_px(
         float           y
 ) {
         struct ray r = {
-                .org = { 0.f, 0.f, -1.f },
-                .dir = { x, y, 1.f }
+                .org = { 0.f, 0.f, -cam.f_length },
+                .dir = { x, y, cam.f_length }
         };
 
-        int red = inter_sphere(r, S1) ? 255 : 0;
-        int blu = inter_sphere(r, S2) ? 255 : 0;
+        int red = inter_sphere(r, S1) * 255;
+        int grn = inter_sphere(r, S3) * 255;
+        int blu = inter_sphere(r, S2) * 255;
 
-        fprintf(imgf, "%d %d %d\n", red, 0, blu);
+        fprintf(imgf, "%d %d %d\n", red, grn, blu);
 }
 
 int main(void) {
+        cam.res      = 100;
+        cam.f_aspect = 0.5f;
+        cam.f_length = 1.3f;
+        cam.f_width  = 1.f;
+        cam.f_height = cam.f_width / cam.f_aspect;
+        if (cam.f_aspect >= 1) {
+                cam.img_w = cam.res;
+                cam.img_h = cam.img_w / cam.f_aspect;
+        } else {
+                cam.img_h = cam.res;
+                cam.img_w = cam.img_h * cam.f_aspect;
+        }
+
         if (!init_img()) {
                 return 0;
         }
 
-        for (int y = 0; y < RES_Y; ++y) {
-                for (int x = 0; x < RES_X; ++x) {
+        for (int y = 0; y < cam.img_h; ++y) {
+                for (int x = 0; x < cam.img_w; ++x) {
                         render_px(
-                                VP_X * (-0.5f +          x  / (float)RES_X),
-                                VP_Y * (-0.5f + (RES_Y - y) / (float)RES_Y)
+                                cam.f_width  * (-0.5f +              x  / (float)cam.img_w),
+                                cam.f_height * (-0.5f + (cam.img_h - y) / (float)cam.img_h)
                         );
                 }
         }
