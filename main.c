@@ -1,4 +1,8 @@
 #include <stdio.h>
+#include <math.h>
+
+#define MIN(a, b) (a < b ? a : b)
+#define MAX(a, b) (a > b ? a : b)
 
 static FILE *imgf;
 
@@ -36,13 +40,13 @@ static struct sphere S1 = {
 };
         
 static struct sphere S2 = {
-        .cnt = { -1.f, 0.f, 2.f },
+        .cnt = { 0.f, 0.f, 5.f },
         .rad = 2.f
 };
 
 static struct sphere S3 = {
-        .cnt = { 0.f, -0.1f, 1.f },
-        .rad = 0.4f
+        .cnt = { 0.f, 0.f, 1.f },
+        .rad = 0.5f
 };
 
 int init_img(void) {
@@ -56,7 +60,7 @@ int init_img(void) {
         return 1;
 }
 
-int inter_sphere(
+float inter_sphere(
         struct ray      r       ,
         struct sphere   S
 ) {
@@ -69,7 +73,14 @@ int inter_sphere(
                 + r.org.z * r.org.z - 2.f * r.org.z * S.cnt.z + S.cnt.z * S.cnt.z
                 - S.rad;
 
-        return b * b - 4.f * a * c >= 0;
+        float determ = b * b - 4.f * a * c;
+
+        if (determ < 0) {
+                return -1.f;
+        }
+
+// Why is MAX the correct way around?
+        return MAX(-b-sqrtf(determ), -b+sqrtf(determ)) / (2.f * a);
 }
 
 void render_px(
@@ -81,16 +92,27 @@ void render_px(
                 .dir = { x, y, cam.f_length }
         };
 
-        int red = inter_sphere(r, S1) * 255;
-        int grn = inter_sphere(r, S3) * 255;
-        int blu = inter_sphere(r, S2) * 255;
+//        float l1 = inter_sphere(r, S1);
+        float l2 = inter_sphere(r, S2);
+        float l3 = inter_sphere(r, S3);
 
-        fprintf(imgf, "%d %d %d\n", red, grn, blu);
+        int red, blu;
+        if (l2 < 0.f && l3 < 0.f) {
+                red = blu = 0;
+        } else if (l2 < l3) {
+                red = 255;
+                blu = 0;
+        } else {
+                red = 0;
+                blu = 255;
+        }
+
+        fprintf(imgf, "%d %d %d\n", red, 0, blu);
 }
 
 int main(void) {
-        cam.res      = 100;
-        cam.f_aspect = 0.5f;
+        cam.res      = 150;
+        cam.f_aspect = 1.2f;
         cam.f_length = 1.3f;
         cam.f_width  = 1.f;
         cam.f_height = cam.f_width / cam.f_aspect;
