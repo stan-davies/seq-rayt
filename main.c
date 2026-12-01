@@ -24,10 +24,14 @@ struct sphere {
 };
 
 static struct sphere S1 = {
-        .cnt = { 0.f, 0.f, 5.f },
+        .cnt = { 1.4f, 2.f, 4.f },
         .rad = 1.f
 };
         
+static struct sphere S2 = {
+        .cnt = { -1.f, 0.f, 2.f },
+        .rad = 1.f
+};
 
 int init_img(void) {
         imgf = fopen("img.ppm", "w");
@@ -40,28 +44,35 @@ int init_img(void) {
         return 1;
 }
 
+int inter_sphere(
+        struct ray      r       ,
+        struct sphere   S
+) {
+        float a = (r.dir.x * r.dir.x + r.dir.y * r.dir.y + r.dir.z * r.dir.z);
+        float b = 2.f * (r.org.x * r.dir.x - r.dir.x * S.cnt.x +
+                         r.org.y * r.dir.y - r.dir.y * S.cnt.y +
+                         r.org.z * r.dir.z - r.dir.z * S.cnt.z);
+        float c = r.org.x * r.org.x - 2.f * r.org.x * S.cnt.x + S.cnt.x * S.cnt.x
+                + r.org.y * r.org.y - 2.f * r.org.y * S.cnt.y + S.cnt.y * S.cnt.y
+                + r.org.z * r.org.z - 2.f * r.org.z * S.cnt.z + S.cnt.z * S.cnt.z
+                - S.rad;
+
+        return b * b - 4.f * a * c >= 0;
+}
+
 void render_px(
         float           x       ,
         float           y
 ) {
         struct ray r = {
-                .org = { 0.f, 0.f, 0.f },
+                .org = { 0.f, 0.f, -1.f },
                 .dir = { x, y, 1.f }
         };
 
-        float a = (r.dir.x * r.dir.x + r.dir.y * r.dir.y + r.dir.z * r.dir.z);
-        float b = 2.f * (r.org.x * r.dir.x - r.dir.x * S1.cnt.x +
-                         r.org.y * r.dir.y - r.dir.y * S1.cnt.y +
-                         r.org.z * r.dir.z - r.dir.z * S1.cnt.z);
-        float c = r.org.x * r.org.x - 2.f * r.org.x * S1.cnt.x + S1.cnt.x * S1.cnt.x
-                + r.org.y * r.org.y - 2.f * r.org.y * S1.cnt.y + S1.cnt.y * S1.cnt.y
-                + r.org.z * r.org.z - 2.f * r.org.z * S1.cnt.z + S1.cnt.z * S1.cnt.z
-                - S1.rad;
+        int red = inter_sphere(r, S1) ? 255 : 0;
+        int blu = inter_sphere(r, S2) ? 255 : 0;
 
-        float determ = b * b - 4.f * a * c;
-
-        int col = determ >= 0 ? 255 : 0;
-        fprintf(imgf, "%d %d %d\n", col, col, col);
+        fprintf(imgf, "%d %d %d\n", red, 0, blu);
 }
 
 int main(void) {
@@ -71,9 +82,10 @@ int main(void) {
 
         for (int y = 0; y < RES_Y; ++y) {
                 for (int x = 0; x < RES_X; ++x) {
-                        float vp_x = (x / (float)RES_X - 0.5f) * VP_X;
-                        float vp_y = ((RES_Y - y) / (float)RES_Y - 0.5f) * VP_Y;
-                        render_px(vp_x, vp_y);
+                        render_px(
+                                VP_X * (-0.5f +          x  / (float)RES_X),
+                                VP_Y * (-0.5f + (RES_Y - y) / (float)RES_Y)
+                        );
                 }
         }
 
