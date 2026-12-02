@@ -1,6 +1,12 @@
 #include <stdio.h>
 #include <math.h>
 
+#include "util.h"
+
+#define PI 3.1415926535f
+
+static f3 sky = { 0.8f, 0.8f, 1.f };
+
 #define MIN(a, b) (a < b ? a : b)
 #define MAX(a, b) (a > b ? a : b)
 
@@ -18,36 +24,36 @@ static struct {
         int             img_h   ;       // Height of output image.
 } cam;
 
-struct float3 {
-        float           x       ;
-        float           y       ;
-        float           z       ;
-};
-
 struct ray {
-        struct float3   org     ;       // Origin.
-        struct float3   dir     ;       // Direction.
+        f3              org     ;       // Origin.
+        f3              dir     ;       // Direction.
 };
 
 struct sphere {
-        struct float3   cnt     ;       // Centre.
+        f3              cnt     ;       // Centre.
         float           rad     ;       // Radius.
+        f3              col     ;       // Colour.
 };
 
-static struct sphere S1 = {
-        .cnt = { 1.4f, 2.f, 3.7f },
-        .rad = 2.f
+struct hitrec {
+        f3              inc     ;       // Point of incidence of last collision.
+        f3              nrm     ;       // Surface normal at last collision.
+        struct sphere  *S       ;       // Sphere collided with. NULL if miss.
 };
         
-static struct sphere S2 = {
-        .cnt = { 0.f, 0.f, 5.f },
-        .rad = 2.f
+static struct sphere S1 = {
+        .cnt = { 1.f, 0.f, 8.f },
+        .rad = 2.f,
+        .col = { 1.f, 0.f, 0.f }
 };
 
-static struct sphere S3 = {
-        .cnt = { 0.f, 0.f, 1.f },
-        .rad = 0.5f
+static struct sphere S2 = {
+        .cnt = { 0.f, 0.f, 3.f },
+        .rad = 0.3f,
+        .col = { 0.f, 0.f, 1.f }
 };
+
+static struct sphere world[2];
 
 int init_img(void) {
         imgf = fopen("img.ppm", "w");
@@ -64,23 +70,42 @@ float inter_sphere(
         struct ray      r       ,
         struct sphere   S
 ) {
-        float a = (r.dir.x * r.dir.x + r.dir.y * r.dir.y + r.dir.z * r.dir.z);
-        float b = 2.f * (r.org.x * r.dir.x - r.dir.x * S.cnt.x +
-                         r.org.y * r.dir.y - r.dir.y * S.cnt.y +
-                         r.org.z * r.dir.z - r.dir.z * S.cnt.z);
-        float c = r.org.x * r.org.x - 2.f * r.org.x * S.cnt.x + S.cnt.x * S.cnt.x
-                + r.org.y * r.org.y - 2.f * r.org.y * S.cnt.y + S.cnt.y * S.cnt.y
-                + r.org.z * r.org.z - 2.f * r.org.z * S.cnt.z + S.cnt.z * S.cnt.z
-                - S.rad;
+        float a = dot3(r.dir, r.dir);
+        float b = 2.f * (dot3(r.org, r.dir) - dot3(r.dir, S.cnt));
+        float c = dot3(r.org, r.org) - 2.f * dot3(r.org, S.cnt) + dot3(S.cnt, S.cnt) - S.rad;
 
         float determ = b * b - 4.f * a * c;
 
-        if (determ < 0) {
-                return -1.f;
+        return determ < 0 ? -1.f : MIN(-b-sqrtf(determ), -b+sqrtf(determ)) / (2.f * a);
+}
+
+struct hitrec transmit(
+        struct ray      r
+) {
+        struct hitrec rec;
+        float l;
+        float nearest;
+        int near_i = -1;
+        for (int s = 0; s < 2; ++s) {
+                if (-1.f == (l = inter_sphere(r, world[s]))) {
+                        continue;
+                }
+
+                if (-1 == near_i || l < nearest) {
+                        nearest = l;
+                        near_i = s;
+                }
         }
 
-// Why is MAX the correct way around?
-        return MAX(-b-sqrtf(determ), -b+sqrtf(determ)) / (2.f * a);
+        if (-1 == near_i) {
+                rec.S = NULL;
+                return rec;
+        }
+
+        rec.inc = add3(r.org, scale3(r.dir, nearest));
+        rec.nrm = normalise3(sub3(rec.inc, world[near_i].cnt));
+        rec.S = &world[near_i];
+        return rec;
 }
 
 void render_px(
@@ -91,29 +116,30 @@ void render_px(
                 .org = { 0.f, 0.f, -cam.f_length },
                 .dir = { x, y, cam.f_length }
         };
+        struct float3 col = { 1.f, 1.f, 1.f };
+        struct hitrec rec;
 
-//        float l1 = inter_sphere(r, S1);
-        float l2 = inter_sphere(r, S2);
-        float l3 = inter_sphere(r, S3);
+        for (int i = 0; i < 1; ++i) {
+                rec = transmit(r);
+                if (!rec.S) {
+                        col = atten3(col, sky);
+//                        col = scale3(col, 0.2f);
+                        break;
+                }
 
-        int red, blu;
-        if (l2 < 0.f && l3 < 0.f) {
-                red = blu = 0;
-        } else if (l2 < l3) {
-                red = 255;
-                blu = 0;
-        } else {
-                red = 0;
-                blu = 255;
+                col = atten3(col, rec.S->col);
+                r.org = rec.inc;
+                r.dir = scale3(rec.inc, cosf(dot3(r.dir, rec.nrm) / (length3(r.dir) * length3(rec.nrm))) / PI);
         }
 
-        fprintf(imgf, "%d %d %d\n", red, 0, blu);
+        col = scale3(col, 255.f);
+        fprintf(imgf, "%d %d %d\n", (int)col.x, (int)col.y, (int)col.z);
 }
 
 int main(void) {
         cam.res      = 150;
-        cam.f_aspect = 1.2f;
-        cam.f_length = 1.3f;
+        cam.f_aspect = 1.f;
+        cam.f_length = 2.f;
         cam.f_width  = 1.f;
         cam.f_height = cam.f_width / cam.f_aspect;
         if (cam.f_aspect >= 1) {
@@ -127,6 +153,9 @@ int main(void) {
         if (!init_img()) {
                 return 0;
         }
+
+        world[0] = S1;
+        world[1] = S2;
 
         for (int y = 0; y < cam.img_h; ++y) {
                 for (int x = 0; x < cam.img_w; ++x) {
