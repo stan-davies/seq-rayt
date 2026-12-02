@@ -17,7 +17,12 @@ f3 sub3(
         f3              u       ,
         f3              v
 ) {
-        return add3(u, scale3(v, -1.f));
+        f3 w = {
+                u.x - v.x,
+                u.y - v.y,
+                u.z - v.z
+        };
+        return w;
 }
 
 f3 scale3(

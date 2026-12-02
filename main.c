@@ -6,6 +6,8 @@
 #define PI 3.1415926535f
 
 static f3 sky = { 0.8f, 0.8f, 1.f };
+static f3 ground = { 0.2f, 0.2f, 0.4f };
+static f3 red = { 1.f, 0.f, 0.f };
 
 #define MIN(a, b) (a < b ? a : b)
 #define MAX(a, b) (a > b ? a : b)
@@ -23,6 +25,8 @@ static struct {
         int             img_w   ;       // Width of output image.
         int             img_h   ;       // Height of output image.
 } cam;
+
+static int bounces;
 
 struct ray {
         f3              org     ;       // Origin.
@@ -48,8 +52,8 @@ static struct sphere S1 = {
 };
 
 static struct sphere S2 = {
-        .cnt = { 0.f, 0.f, 3.f },
-        .rad = 0.3f,
+        .cnt = { -0.5f, 0.f, 3.f },
+        .rad = 0.5f,
         .col = { 0.f, 0.f, 1.f }
 };
 
@@ -70,13 +74,13 @@ float inter_sphere(
         struct ray      r       ,
         struct sphere   S
 ) {
+        f3 oc = sub3(S.cnt, r.org);
         float a = dot3(r.dir, r.dir);
-        float b = 2.f * (dot3(r.org, r.dir) - dot3(r.dir, S.cnt));
-        float c = dot3(r.org, r.org) - 2.f * dot3(r.org, S.cnt) + dot3(S.cnt, S.cnt) - S.rad;
-
-        float determ = b * b - 4.f * a * c;
-
-        return determ < 0 ? -1.f : MIN(-b-sqrtf(determ), -b+sqrtf(determ)) / (2.f * a);
+        float h = dot3(oc, r.dir);
+        float c = dot3(oc, oc) - S.rad * S.rad;
+        float determ = h * h - a * c;
+        float sqrtdt = sqrtf(determ);
+        return determ < 0 ? -1.f : MIN(h-sqrtdt, h+sqrtdt) / a;
 }
 
 struct hitrec transmit(
@@ -104,6 +108,9 @@ struct hitrec transmit(
 
         rec.inc = add3(r.org, scale3(r.dir, nearest));
         rec.nrm = normalise3(sub3(rec.inc, world[near_i].cnt));
+        if (dot3(rec.nrm, r.dir) > 0.f) {       // Inside sphere.
+                rec.nrm = scale3(rec.nrm, -1.f);
+        }
         rec.S = &world[near_i];
         return rec;
 }
@@ -119,17 +126,28 @@ void render_px(
         struct float3 col = { 1.f, 1.f, 1.f };
         struct hitrec rec;
 
-        for (int i = 0; i < 1; ++i) {
+        for (int i = 0; i < bounces; ++i) {
                 rec = transmit(r);
                 if (!rec.S) {
-                        col = atten3(col, sky);
-//                        col = scale3(col, 0.2f);
+//                        if (r.dir.y < 0.f) {
+//                                col = atten3(col, ground);
+//                        } else {
+//                                col = atten3(col, sky);
+//                        }
+                        float a = 0.5f * (col.y / length3(r.dir) + 1.f);
+                        col.x = 1.f - a + a * 0.5f;
+                        col.y = 1.f - a + a * 0.7f;
+                        col.z = 1.f;
                         break;
                 }
 
-                col = atten3(col, rec.S->col);
+//                col = atten3(col, rec.S->col);
+                col.x = 0.5f * (rec.nrm.x + 1.f);
+                col.y = 0.5f * (rec.nrm.y + 1.f);
+                col.z = 0.5f * (rec.nrm.z + 1.f);
+
                 r.org = rec.inc;
-                r.dir = scale3(rec.inc, cosf(dot3(r.dir, rec.nrm) / (length3(r.dir) * length3(rec.nrm))) / PI);
+                r.dir = sub3(r.dir, scale3(rec.nrm, 2.f * dot3(r.dir, rec.nrm)));
         }
 
         col = scale3(col, 255.f);
@@ -149,6 +167,7 @@ int main(void) {
                 cam.img_h = cam.res;
                 cam.img_w = cam.img_h * cam.f_aspect;
         }
+        bounces = 1;
 
         if (!init_img()) {
                 return 0;
