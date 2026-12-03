@@ -1,5 +1,7 @@
 #include <stdio.h>
 #include <math.h>
+#include <stdlib.h>
+#include <time.h>
 
 #include "util.h"
 
@@ -11,6 +13,7 @@ static f3 red = { 1.f, 0.f, 0.f };
 
 #define MIN(a, b) (a < b ? a : b)
 #define MAX(a, b) (a > b ? a : b)
+#define RNDf() ((float)rand() / (float)(RAND_MAX + 1u)) // In [0, 1] 
 
 static FILE *imgf;
 
@@ -24,9 +27,14 @@ static struct {
         float           f_height;       // Height of focal plane in render space (calculated).
         int             img_w   ;       // Width of output image.
         int             img_h   ;       // Height of output image.
+        f3              pos     ;       // Camera position in render space.
+        f3              p00     ;       // Position of pixel 0,0 in render space.
+        f3              f_du    ;       // Vector along x of render plane.
+        f3              f_dv    ;       // Vector down y of render plane.
 } cam;
 
 static int bounces;
+static int samples;
 
 struct ray {
         f3              org     ;       // Origin.
@@ -115,25 +123,14 @@ struct hitrec transmit(
         return rec;
 }
 
-void render_px(
-        float           x       ,
-        float           y
+f3 sample_px(
+        struct ray      r
 ) {
-        struct ray r = {
-                .org = { 0.f, 0.f, -cam.f_length },
-                .dir = { x, y, cam.f_length }
-        };
-        struct float3 col = { 1.f, 1.f, 1.f };
         struct hitrec rec;
-
+        f3 col = { 1.f, 1.f, 1.f };
         for (int i = 0; i < bounces; ++i) {
                 rec = transmit(r);
                 if (!rec.S) {
-//                        if (r.dir.y < 0.f) {
-//                                col = atten3(col, ground);
-//                        } else {
-//                                col = atten3(col, sky);
-//                        }
                         float a = 0.5f * (col.y / length3(r.dir) + 1.f);
                         col.x = 1.f - a + a * 0.5f;
                         col.y = 1.f - a + a * 0.7f;
@@ -141,23 +138,39 @@ void render_px(
                         break;
                 }
 
-//                col = atten3(col, rec.S->col);
-                col.x = 0.5f * (rec.nrm.x + 1.f);
-                col.y = 0.5f * (rec.nrm.y + 1.f);
-                col.z = 0.5f * (rec.nrm.z + 1.f);
+                col = atten3(col, rec.S->col);
 
                 r.org = rec.inc;
                 r.dir = sub3(r.dir, scale3(rec.nrm, 2.f * dot3(r.dir, rec.nrm)));
         }
 
-        col = scale3(col, 255.f);
+        return col;
+}
+
+void render_px(
+        int             x       ,
+        int             y
+) {
+        f3 col = { 0.f, 0.f, 0.f };
+        struct ray r;
+
+        for (int s = 0; s < samples; ++s) {
+                r.org = cam.pos;
+                r.dir = sub3(add3(cam.p00, _f3(
+                        cam.f_du.x * ((RNDf() - 0.5f) + x),
+                        cam.f_dv.y * ((RNDf() - 0.5f) + y),
+                        cam.f_length
+                )), r.org);
+                col = add3(col, sample_px(r));
+        }
+        col = scale3(col, 255.f / (float)samples);
         fprintf(imgf, "%d %d %d\n", (int)col.x, (int)col.y, (int)col.z);
 }
 
 int main(void) {
         cam.res      = 150;
         cam.f_aspect = 1.f;
-        cam.f_length = 2.f;
+        cam.f_length = 0.8f;
         cam.f_width  = 1.f;
         cam.f_height = cam.f_width / cam.f_aspect;
         if (cam.f_aspect >= 1) {
@@ -167,21 +180,31 @@ int main(void) {
                 cam.img_h = cam.res;
                 cam.img_w = cam.img_h * cam.f_aspect;
         }
+
+        cam.pos = _f3(0.f, 0.f, -cam.f_length);
+        cam.f_du = _f3(cam.f_width / (float)cam.img_w, 0.f, 0.f);
+        cam.f_dv = _f3(0.f, cam.f_height / (float)cam.img_h, 0.f);
+        cam.p00 = _f3(
+                 0.5f * (cam.f_du.x - cam.f_width),
+                -0.5f * (cam.f_dv.y + cam.f_height),
+                0.f
+        );
+
         bounces = 1;
+        samples = 10;
 
         if (!init_img()) {
                 return 0;
         }
+
+        srand(time(NULL));
 
         world[0] = S1;
         world[1] = S2;
 
         for (int y = 0; y < cam.img_h; ++y) {
                 for (int x = 0; x < cam.img_w; ++x) {
-                        render_px(
-                                cam.f_width  * (-0.5f +              x  / (float)cam.img_w),
-                                cam.f_height * (-0.5f + (cam.img_h - y) / (float)cam.img_h)
-                        );
+                        render_px(x, y);
                 }
         }
 

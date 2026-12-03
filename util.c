@@ -1,5 +1,15 @@
 #include "util.h"
 #include <math.h>
+#include <stdlib.h>
+
+f3 _f3(
+        float           x       ,
+        float           y       ,
+        float           z
+) {
+        f3 v = { x, y, z };
+        return v;
+}
 
 f3 add3(
         f3              u       ,
@@ -66,4 +76,15 @@ f3 atten3(
                 c1.z * c2.z
         };
         return c3;
+}
+
+f3 runit3(
+        void
+) {
+        f3 v = {
+                rand(),
+                rand(),
+                rand()
+        };
+        return normalise3(v);
 }

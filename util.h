@@ -9,6 +9,12 @@ struct float3 {
 
 typedef struct float3 f3;
 
+f3 _f3(
+        float           x       ,
+        float           y       ,
+        float           z
+);
+
 // u + v 
 f3 add3(
         f3              u       ,
@@ -47,6 +53,10 @@ f3 normalise3(
 f3 atten3(
         f3              c1      ,
         f3              c2
+);
+
+f3 runit3(
+        void
 );
 
 #endif
