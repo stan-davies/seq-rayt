@@ -8,6 +8,7 @@
 #define PI 3.1415926535f
 
 static f3 sky = { 0.5f, 0.7f, 1.f };
+static f3 white = { 1.f, 1.f, 1.f };
 // static f3 ground = { 0.2f, 0.2f, 0.4f };
 // static f3 red = { 1.f, 0.f, 0.f };
 // static f3 green = { 0.f, 1.f, 0.f };
@@ -20,6 +21,8 @@ static f3 sky = { 0.5f, 0.7f, 1.f };
 #define MAT_DIFFUSE     1
 #define MAT_LIGHT       2
 #define MAT_MIRROR      3
+// Any number n in 10-20 is taken as the fuzz factor of a fuzzy material (n -
+// 10)/10.
 
 static FILE *imgf;
 
@@ -60,8 +63,8 @@ struct hitrec {
 static struct sphere S1 = {
         .cnt = { 1.f, 0.f, 8.f },
         .rad = 2.f,
-        .col = { 1.f, 0.2f, 0.2f },
-        .mat = MAT_MIRROR
+        .col = { 1.f, 0.5f, 0.5f },
+        .mat = 14                       // Fuzzy, 0.4.
 };
 
 static struct sphere S2 = {
@@ -161,7 +164,8 @@ f3 sample_px(
         for (int i = 0; i < bounces; ++i) {
                 rec = transmit(r);
                 if (!rec.S) {
-                        col = atten3(col, background_col);
+                        float a = 0.5f * (normalise3(r.dir).y + 1.f);
+                        col = atten3(col, add3(scale3(white, 1.f-a), scale3(background_col, a)));
                         break;
                 } else if (MAT_LIGHT == rec.S->mat) {
                         col = atten3(col, rec.S->col);
@@ -173,11 +177,18 @@ f3 sample_px(
                 r.org = rec.inc;
                 if (MAT_MIRROR == rec.S->mat) {
                         r.dir = sub3(r.dir, scale3(rec.nrm, 2.f * dot3(r.dir, rec.nrm)));
-                } else {
+                } else if (MAT_DIFFUSE == rec.S->mat) {
                         r.dir = _f3(RNDf(), RNDf(), RNDf());
                         if (dot3(r.dir, rec.nrm) < 0.f) {
                                 r.dir = scale3(r.dir, -1.f);
                         }
+                } else {
+                        r.dir = sub3(r.dir, scale3(rec.nrm, 2.f * dot3(r.dir, rec.nrm)));
+                        f3 fuzz = _f3(RNDf(), RNDf(), RNDf());
+                        if (dot3(fuzz, rec.nrm) < 0.f) {
+                                fuzz = scale3(fuzz, -1.f);
+                        } 
+                        r.dir = add3(normalise3(r.dir), scale3(normalise3(fuzz), (float)(rec.S->mat - 10) / 10.f));
                 }
                 r.dir = normalise3(r.dir);
         }
