@@ -7,8 +7,8 @@
 
 #define PI 3.1415926535f
 
-static f3 sky = { 0.5f, 0.7f, 1.f };
-// static f3 ground = { 0.2f, 0.2f, 0.4f };
+// static f3 sky = { 0.5f, 0.7f, 1.f };
+static f3 ground = { 0.2f, 0.2f, 0.4f };
 // static f3 red = { 1.f, 0.f, 0.f };
 // static f3 green = { 0.f, 1.f, 0.f };
 // static f3 blue = { 0.f, 0.f, 1.f };
@@ -16,6 +16,9 @@ static f3 sky = { 0.5f, 0.7f, 1.f };
 #define MIN(a, b) (a < b ? a : b)
 #define MAX(a, b) (a > b ? a : b)
 #define RNDf() ((float)rand() / (float)(RAND_MAX + 1u)) // In [0, 1] 
+
+#define MAT_DIFFUSE     1
+#define MAT_LIGHT       2
 
 static FILE *imgf;
 
@@ -35,9 +38,6 @@ static struct {
         f3              f_dv    ;       // Vector down y of render plane.
 } cam;
 
-static int bounces;
-static int samples;
-
 struct ray {
         f3              org     ;       // Origin.
         f3              dir     ;       // Direction.
@@ -47,6 +47,7 @@ struct sphere {
         f3              cnt     ;       // Centre.
         float           rad     ;       // Radius.
         f3              col     ;       // Colour.
+        int             mat     ;       // Material.
 };
 
 struct hitrec {
@@ -58,22 +59,35 @@ struct hitrec {
 static struct sphere S1 = {
         .cnt = { 1.f, 0.f, 8.f },
         .rad = 2.f,
-        .col = { 1.f, 0.f, 0.f }
+        .col = { 1.f, 0.f, 0.f },
+        .mat = MAT_DIFFUSE
 };
 
 static struct sphere S2 = {
         .cnt = { -0.5f, 1.5f, 4.f },
         .rad = 0.5f,
-        .col = { 0.f, 0.f, 1.f }
+        .col = { 0.f, 0.f, 1.f },
+        .mat = MAT_DIFFUSE
 };
 
 static struct sphere S3 = {
-        .cnt = { 0.f, 100.f, 5.f },
-        .rad = 98.f,
-        .col = { 0.2f, 0.2f, 0.4f }
+        .cnt = { 0.f, 1000.f, 5.f },
+        .rad = 998.f,
+        .col = { 0.2f, 0.2f, 0.4f },
+        .mat = MAT_DIFFUSE
 };
 
-static struct sphere world[3];
+static struct sphere S4 = {
+        .cnt = { 0.f, 1.3f, 6.2f },
+        .rad = 0.7f,
+        .col = { 1.f, 1.f, 1.f },
+        .mat = MAT_LIGHT
+};
+
+static int bounces;
+static int samples;
+static struct sphere world[4];
+static f3 background_col;
 
 int init_img(void) {
         imgf = fopen("img.ppm", "w");
@@ -113,7 +127,7 @@ struct hitrec transmit(
         float l;
         float nearest;
         int near_i = -1;
-        for (int s = 0; s < 3; ++s) {
+        for (int s = 0; s < 4; ++s) {
                 if (-1.f == (l = inter_sphere(r, world[s]))) {
                         continue;
                 }
@@ -146,7 +160,10 @@ f3 sample_px(
         for (int i = 0; i < bounces; ++i) {
                 rec = transmit(r);
                 if (!rec.S) {
-                        col = atten3(col, sky);
+                        col = atten3(col, background_col);
+                        break;
+                } else if (MAT_LIGHT == rec.S->mat) {
+                        col = atten3(col, rec.S->col);
                         break;
                 }
 
@@ -185,7 +202,7 @@ void render_px(
 }
 
 int main(void) {
-        cam.res      = 150;
+        cam.res      = 300;
         cam.f_aspect = 1.f;
         cam.f_length = 0.5f;
         cam.f_width  = 1.f;
@@ -207,8 +224,9 @@ int main(void) {
                  0.f
         );
 
-        bounces = 2;
-        samples = 5;
+        bounces = 30;
+        samples = 30;
+        background_col = ground;
 
         if (!init_img()) {
                 return 0;
@@ -219,12 +237,24 @@ int main(void) {
         world[0] = S1;
         world[1] = S2;
         world[2] = S3;
+        world[3] = S4;
 
+        int stages = 15;
+        int stage_w = (int)((float)cam.img_h / (float)stages);
+        int stage = 1;
+
+        printf("Rendering to `img.ppm`.\n");
         for (int y = 0; y < cam.img_h; ++y) {
+                if (y / stage_w > stage) {
+                        stage++;
+                }
+                printf("\rProgress: |%*c%*c|", stage, '.', stages - stage, ' ');
+                fflush(stdout);
                 for (int x = 0; x < cam.img_w; ++x) {
                         render_px(x, y);
                 }
         }
+        printf("\n");
 
         fclose(imgf);
         imgf = NULL;
