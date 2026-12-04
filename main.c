@@ -7,9 +7,11 @@
 
 #define PI 3.1415926535f
 
-static f3 sky = { 0.8f, 0.8f, 1.f };
-static f3 ground = { 0.2f, 0.2f, 0.4f };
-static f3 red = { 1.f, 0.f, 0.f };
+static f3 sky = { 0.5f, 0.7f, 1.f };
+// static f3 ground = { 0.2f, 0.2f, 0.4f };
+// static f3 red = { 1.f, 0.f, 0.f };
+// static f3 green = { 0.f, 1.f, 0.f };
+// static f3 blue = { 0.f, 0.f, 1.f };
 
 #define MIN(a, b) (a < b ? a : b)
 #define MAX(a, b) (a > b ? a : b)
@@ -60,12 +62,18 @@ static struct sphere S1 = {
 };
 
 static struct sphere S2 = {
-        .cnt = { -0.5f, 0.f, 3.f },
+        .cnt = { -0.5f, 1.5f, 4.f },
         .rad = 0.5f,
         .col = { 0.f, 0.f, 1.f }
 };
 
-static struct sphere world[2];
+static struct sphere S3 = {
+        .cnt = { 0.f, 100.f, 5.f },
+        .rad = 98.f,
+        .col = { 0.2f, 0.2f, 0.4f }
+};
+
+static struct sphere world[3];
 
 int init_img(void) {
         imgf = fopen("img.ppm", "w");
@@ -88,7 +96,14 @@ float inter_sphere(
         float c = dot3(oc, oc) - S.rad * S.rad;
         float determ = h * h - a * c;
         float sqrtdt = sqrtf(determ);
-        return determ < 0 ? -1.f : MIN(h-sqrtdt, h+sqrtdt) / a;
+        if (determ < 0.f) {
+                return -1.f;
+        }
+        float l = MIN(h-sqrtdt, h+sqrtdt) / a;
+        if (l < 0.f) {
+                return -1.f;
+        }
+        return l;
 }
 
 struct hitrec transmit(
@@ -98,7 +113,7 @@ struct hitrec transmit(
         float l;
         float nearest;
         int near_i = -1;
-        for (int s = 0; s < 2; ++s) {
+        for (int s = 0; s < 3; ++s) {
                 if (-1.f == (l = inter_sphere(r, world[s]))) {
                         continue;
                 }
@@ -131,17 +146,19 @@ f3 sample_px(
         for (int i = 0; i < bounces; ++i) {
                 rec = transmit(r);
                 if (!rec.S) {
-                        float a = 0.5f * (col.y / length3(r.dir) + 1.f);
-                        col.x = 1.f - a + a * 0.5f;
-                        col.y = 1.f - a + a * 0.7f;
-                        col.z = 1.f;
+                        col = atten3(col, sky);
                         break;
                 }
 
                 col = atten3(col, rec.S->col);
 
                 r.org = rec.inc;
-                r.dir = sub3(r.dir, scale3(rec.nrm, 2.f * dot3(r.dir, rec.nrm)));
+//                r.dir = sub3(r.dir, scale3(rec.nrm, 2.f * dot3(r.dir, rec.nrm)));
+                r.dir = _f3(RNDf(), RNDf(), RNDf());
+                if (dot3(r.dir, rec.nrm) < 0.f) {
+                        r.dir = scale3(r.dir, -1.f);
+                }
+                r.dir = normalise3(r.dir);
         }
 
         return col;
@@ -170,7 +187,7 @@ void render_px(
 int main(void) {
         cam.res      = 150;
         cam.f_aspect = 1.f;
-        cam.f_length = 0.8f;
+        cam.f_length = 0.5f;
         cam.f_width  = 1.f;
         cam.f_height = cam.f_width / cam.f_aspect;
         if (cam.f_aspect >= 1) {
@@ -181,17 +198,17 @@ int main(void) {
                 cam.img_w = cam.img_h * cam.f_aspect;
         }
 
-        cam.pos = _f3(0.f, 0.f, -cam.f_length);
+        cam.pos  = _f3(0.f, 0.f, -cam.f_length);
         cam.f_du = _f3(cam.f_width / (float)cam.img_w, 0.f, 0.f);
         cam.f_dv = _f3(0.f, cam.f_height / (float)cam.img_h, 0.f);
-        cam.p00 = _f3(
+        cam.p00  = _f3(
                  0.5f * (cam.f_du.x - cam.f_width),
                 -0.5f * (cam.f_dv.y + cam.f_height),
-                0.f
+                 0.f
         );
 
-        bounces = 1;
-        samples = 10;
+        bounces = 2;
+        samples = 5;
 
         if (!init_img()) {
                 return 0;
@@ -201,6 +218,7 @@ int main(void) {
 
         world[0] = S1;
         world[1] = S2;
+        world[2] = S3;
 
         for (int y = 0; y < cam.img_h; ++y) {
                 for (int x = 0; x < cam.img_w; ++x) {
