@@ -7,8 +7,8 @@
 
 #define PI 3.1415926535f
 
-// static f3 sky = { 0.5f, 0.7f, 1.f };
-static f3 ground = { 0.2f, 0.2f, 0.4f };
+static f3 sky = { 0.5f, 0.7f, 1.f };
+// static f3 ground = { 0.2f, 0.2f, 0.4f };
 // static f3 red = { 1.f, 0.f, 0.f };
 // static f3 green = { 0.f, 1.f, 0.f };
 // static f3 blue = { 0.f, 0.f, 1.f };
@@ -19,6 +19,7 @@ static f3 ground = { 0.2f, 0.2f, 0.4f };
 
 #define MAT_DIFFUSE     1
 #define MAT_LIGHT       2
+#define MAT_MIRROR      3
 
 static FILE *imgf;
 
@@ -59,8 +60,8 @@ struct hitrec {
 static struct sphere S1 = {
         .cnt = { 1.f, 0.f, 8.f },
         .rad = 2.f,
-        .col = { 1.f, 0.f, 0.f },
-        .mat = MAT_DIFFUSE
+        .col = { 1.f, 0.2f, 0.2f },
+        .mat = MAT_MIRROR
 };
 
 static struct sphere S2 = {
@@ -78,7 +79,7 @@ static struct sphere S3 = {
 };
 
 static struct sphere S4 = {
-        .cnt = { 0.f, 1.3f, 6.2f },
+        .cnt = { 2.f, 1.3f, 6.2f },
         .rad = 0.7f,
         .col = { 1.f, 1.f, 1.f },
         .mat = MAT_LIGHT
@@ -170,10 +171,13 @@ f3 sample_px(
                 col = atten3(col, rec.S->col);
 
                 r.org = rec.inc;
-//                r.dir = sub3(r.dir, scale3(rec.nrm, 2.f * dot3(r.dir, rec.nrm)));
-                r.dir = _f3(RNDf(), RNDf(), RNDf());
-                if (dot3(r.dir, rec.nrm) < 0.f) {
-                        r.dir = scale3(r.dir, -1.f);
+                if (MAT_MIRROR == rec.S->mat) {
+                        r.dir = sub3(r.dir, scale3(rec.nrm, 2.f * dot3(r.dir, rec.nrm)));
+                } else {
+                        r.dir = _f3(RNDf(), RNDf(), RNDf());
+                        if (dot3(r.dir, rec.nrm) < 0.f) {
+                                r.dir = scale3(r.dir, -1.f);
+                        }
                 }
                 r.dir = normalise3(r.dir);
         }
@@ -226,7 +230,7 @@ int main(void) {
 
         bounces = 30;
         samples = 30;
-        background_col = ground;
+        background_col = sky;
 
         if (!init_img()) {
                 return 0;
