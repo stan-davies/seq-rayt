@@ -1,13 +1,28 @@
 #ifndef UTIL_H
 #define UTIL_H
 
-struct float3 {
+#define MIN(a, b) (a < b ? a : b)
+#define MAX(a, b) (a > b ? a : b)
+#define RNDf() ((float)rand() / (float)(RAND_MAX + 1u)) // In [0, 1] 
+
+#define MAT_DIFFUSE     1
+#define MAT_LIGHT       2
+#define MAT_MIRROR      3
+// Any number n in 10-20 is taken as the fuzz factor of a fuzzy material (n -
+// 10)/10.
+
+typedef struct {
         float           x       ;
         float           y       ;
         float           z       ;
-};
+} f3;
 
-typedef struct float3 f3;
+struct sphere {
+        f3              cnt     ;       // Centre.
+        float           rad     ;       // Radius.
+        f3              col     ;       // Colour.
+        int             mat     ;       // Material.
+};
 
 f3 _f3(
         float           x       ,

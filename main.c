@@ -4,25 +4,18 @@
 #include <time.h>
 
 #include "util.h"
+#include "world.h"
 
 #define PI 3.1415926535f
 
 static f3 sky = { 0.5f, 0.7f, 1.f };
-static f3 white = { 1.f, 1.f, 1.f };
+// static f3 white = { 1.f, 1.f, 1.f };
+static f3 black = { 0.f, 0.f, 0.f };
 // static f3 ground = { 0.2f, 0.2f, 0.4f };
+static f3 dark = { 0.05f, 0.05f, 0.05f };
 // static f3 red = { 1.f, 0.f, 0.f };
 // static f3 green = { 0.f, 1.f, 0.f };
 // static f3 blue = { 0.f, 0.f, 1.f };
-
-#define MIN(a, b) (a < b ? a : b)
-#define MAX(a, b) (a > b ? a : b)
-#define RNDf() ((float)rand() / (float)(RAND_MAX + 1u)) // In [0, 1] 
-
-#define MAT_DIFFUSE     1
-#define MAT_LIGHT       2
-#define MAT_MIRROR      3
-// Any number n in 10-20 is taken as the fuzz factor of a fuzzy material (n -
-// 10)/10.
 
 static FILE *imgf;
 
@@ -47,51 +40,16 @@ struct ray {
         f3              dir     ;       // Direction.
 };
 
-struct sphere {
-        f3              cnt     ;       // Centre.
-        float           rad     ;       // Radius.
-        f3              col     ;       // Colour.
-        int             mat     ;       // Material.
-};
-
 struct hitrec {
         f3              inc     ;       // Point of incidence of last collision.
         f3              nrm     ;       // Surface normal at last collision.
         struct sphere  *S       ;       // Sphere collided with. NULL if miss.
 };
         
-static struct sphere S1 = {
-        .cnt = { 1.f, 0.f, 8.f },
-        .rad = 2.f,
-        .col = { 1.f, 0.5f, 0.5f },
-        .mat = 14                       // Fuzzy, 0.4.
-};
 
-static struct sphere S2 = {
-        .cnt = { -0.5f, 1.5f, 4.f },
-        .rad = 0.5f,
-        .col = { 0.f, 0.f, 1.f },
-        .mat = MAT_DIFFUSE
-};
-
-static struct sphere S3 = {
-        .cnt = { 0.f, 1000.f, 5.f },
-        .rad = 998.f,
-        .col = { 0.2f, 0.2f, 0.4f },
-        .mat = MAT_DIFFUSE
-};
-
-static struct sphere S4 = {
-        .cnt = { 2.f, 1.3f, 6.2f },
-        .rad = 0.7f,
-        .col = { 1.f, 1.f, 1.f },
-        .mat = MAT_LIGHT
-};
 
 static int bounces;
 static int samples;
-static struct sphere world[4];
-static f3 background_col;
 
 int init_img(void) {
         imgf = fopen("img.ppm", "w");
@@ -131,7 +89,7 @@ struct hitrec transmit(
         float l;
         float nearest;
         int near_i = -1;
-        for (int s = 0; s < 4; ++s) {
+        for (int s = 0; s < world_sz; ++s) {
                 if (-1.f == (l = inter_sphere(r, world[s]))) {
                         continue;
                 }
@@ -165,7 +123,7 @@ f3 sample_px(
                 rec = transmit(r);
                 if (!rec.S) {
                         float a = 0.5f * (normalise3(r.dir).y + 1.f);
-                        col = atten3(col, add3(scale3(white, 1.f-a), scale3(background_col, a)));
+                        col = atten3(col, add3(scale3(sky, 1.f-a), scale3(dark, a)));
                         break;
                 } else if (MAT_LIGHT == rec.S->mat) {
                         col = atten3(col, rec.S->col);
@@ -212,14 +170,27 @@ void render_px(
                 )), r.org);
                 col = add3(col, sample_px(r));
         }
-        col = scale3(col, 255.f / (float)samples);
+        col = scale3(col, 1.f / (float)samples);
+        col.x = sqrtf(col.x);
+        col.y = sqrtf(col.y);
+        col.z = sqrtf(col.z);
+        if (col.x > 0.999f) {
+                col.x = 0.999f;
+        }
+        if (col.y > 0.999f) {
+                col.y = 0.999f;
+        }
+        if (col.z > 0.999f) {
+                col.z = 0.999f;
+        }
+        col = scale3(col, 256.f);
         fprintf(imgf, "%d %d %d\n", (int)col.x, (int)col.y, (int)col.z);
 }
 
 int main(void) {
-        cam.res      = 300;
-        cam.f_aspect = 1.f;
-        cam.f_length = 0.5f;
+        cam.res      = 800;
+        cam.f_aspect = 0.7f;
+        cam.f_length = 1.8f;    //1.8
         cam.f_width  = 1.f;
         cam.f_height = cam.f_width / cam.f_aspect;
         if (cam.f_aspect >= 1) {
@@ -239,9 +210,10 @@ int main(void) {
                  0.f
         );
 
-        bounces = 30;
-        samples = 30;
-        background_col = sky;
+        bounces = 80;
+        samples = 80;
+
+        create_world();
 
         if (!init_img()) {
                 return 0;
@@ -249,14 +221,11 @@ int main(void) {
 
         srand(time(NULL));
 
-        world[0] = S1;
-        world[1] = S2;
-        world[2] = S3;
-        world[3] = S4;
-
         int stages = 15;
         int stage_w = (int)((float)cam.img_h / (float)stages);
         int stage = 1;
+
+        clock_t timer = clock();
 
         printf("Rendering to `img.ppm`.\n");
         for (int y = 0; y < cam.img_h; ++y) {
@@ -270,6 +239,11 @@ int main(void) {
                 }
         }
         printf("\n");
+
+        timer = clock() - timer;
+        printf("Render time: %fs\n", (double)timer / CLOCKS_PER_SEC);
+
+        destroy_world();
 
         fclose(imgf);
         imgf = NULL;

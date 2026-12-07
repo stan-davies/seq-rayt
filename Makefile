@@ -1,5 +1,5 @@
 CMD = gcc
-SRC = main.c util.c
+SRC = main.c util.c world.c
 OBJ = $(SRC:.c=.o)
 OUT = trace
 WRN = -Wall -Wpedantic -Wextra
