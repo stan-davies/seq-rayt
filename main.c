@@ -10,7 +10,7 @@
 
 static f3 sky = { 0.5f, 0.7f, 1.f };
 // static f3 white = { 1.f, 1.f, 1.f };
-static f3 black = { 0.f, 0.f, 0.f };
+// static f3 black = { 0.f, 0.f, 0.f };
 // static f3 ground = { 0.2f, 0.2f, 0.4f };
 static f3 dark = { 0.05f, 0.05f, 0.05f };
 // static f3 red = { 1.f, 0.f, 0.f };
@@ -123,7 +123,7 @@ f3 sample_px(
                 rec = transmit(r);
                 if (!rec.S) {
                         float a = 0.5f * (normalise3(r.dir).y + 1.f);
-                        col = atten3(col, add3(scale3(sky, 1.f-a), scale3(dark, a)));
+                        col = atten3(col, scale3(add3(scale3(sky, 1.f-a), scale3(dark, a)), 0.2f));
                         break;
                 } else if (MAT_LIGHT == rec.S->mat) {
                         col = atten3(col, rec.S->col);
@@ -188,9 +188,9 @@ void render_px(
 }
 
 int main(void) {
-        cam.res      = 800;
-        cam.f_aspect = 0.7f;
-        cam.f_length = 1.8f;    //1.8
+        cam.res      = 1000;
+        cam.f_aspect = 1.2f;
+        cam.f_length = 0.7f;
         cam.f_width  = 1.f;
         cam.f_height = cam.f_width / cam.f_aspect;
         if (cam.f_aspect >= 1) {
@@ -210,10 +210,10 @@ int main(void) {
                  0.f
         );
 
-        bounces = 80;
-        samples = 80;
+        bounces = 100;
+        samples = 100;
 
-        create_world();
+        create_world2();
 
         if (!init_img()) {
                 return 0;

@@ -2,7 +2,7 @@
 
 #include <stdlib.h>
 
-void create_world(
+void create_world1(
         void
 ) {
         world_sz = 6;
@@ -37,6 +37,28 @@ void create_world(
         world[5].rad = 9.f;
         world[5].col = _f3(0.16f, 0.07f, 0.56f);
         world[5].mat = MAT_DIFFUSE;
+}
+
+void create_world2(
+        void
+) {
+        world_sz = 3;
+        world = calloc(world_sz, sizeof(struct sphere));
+
+        world[0].cnt = _f3(-0.5f, 1.f, 16.f);
+        world[0].rad = 3.f;
+        world[0].col = _f3(1.f, 0.1f, 0.3f);
+        world[0].mat = MAT_DIFFUSE;
+
+        world[1].cnt = _f3(-2.f, -2.5f, 12.f);
+        world[1].rad = 1.f;
+        world[1].col = _f3(0.f, 0.3f, 2.9f);
+        world[1].mat = MAT_LIGHT;
+
+        world[2].cnt = _f3(0.f, 1000.f, 0.f);
+        world[2].rad = 998.f;
+        world[2].col = _f3(1.f, 1.f, 1.f);
+        world[2].mat = 18;
 }
 
 void destroy_world(

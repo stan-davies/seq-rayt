@@ -6,7 +6,11 @@
 struct sphere *world;
 int world_sz;
 
-void create_world(
+void create_world1(
+        void
+);
+
+void create_world2(
         void
 );
 
