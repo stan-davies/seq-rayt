@@ -3,7 +3,7 @@
 
 #define MIN(a, b) (a < b ? a : b)
 #define MAX(a, b) (a > b ? a : b)
-#define RNDf() ((float)rand() / (float)(RAND_MAX + 1u)) // In [0, 1] 
+#define RNDf() ((double)rand() / (double)(RAND_MAX + 1u)) // In [0, 1] 
 
 #define MAT_DIFFUSE     1
 #define MAT_LIGHT       2
@@ -12,22 +12,22 @@
 // 10)/10.
 
 typedef struct {
-        float           x       ;
-        float           y       ;
-        float           z       ;
+        double          x       ;
+        double          y       ;
+        double          z       ;
 } f3;
 
 struct sphere {
         f3              cnt     ;       // Centre.
-        float           rad     ;       // Radius.
+        double          rad     ;       // Radius.
         f3              col     ;       // Colour.
         int             mat     ;       // Material.
 };
 
 f3 _f3(
-        float           x       ,
-        float           y       ,
-        float           z
+        double          x       ,
+        double          y       ,
+        double          z
 );
 
 // u + v 
@@ -45,16 +45,16 @@ f3 sub3(
 // s u
 f3 scale3(
         f3              v       ,
-        float           s
+        double          s
 );
 
 // |v| 
-float length3(
+double length3(
         f3              v
 );
 
 // u • v 
-float dot3(
+double dot3(
         f3              u       ,
         f3              v
 );

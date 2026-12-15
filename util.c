@@ -3,9 +3,9 @@
 #include <stdlib.h>
 
 f3 _f3(
-        float           x       ,
-        float           y       ,
-        float           z
+        double          x       ,
+        double          y       ,
+        double          z
 ) {
         f3 v = { x, y, z };
         return v;
@@ -37,7 +37,7 @@ f3 sub3(
 
 f3 scale3(
         f3              v       ,
-        float           s
+        double          s
 ) {
         f3 w = {
                 v.x * s,
@@ -47,13 +47,13 @@ f3 scale3(
         return w;
 }
 
-float length3(
+double length3(
         f3              v
 ) {
         return sqrtf(v.x * v.x + v.y * v.y + v.z * v.z);
 }
 
-float dot3(
+double dot3(
         f3              u       ,
         f3              v
 ) {
@@ -63,7 +63,7 @@ float dot3(
 f3 normalise3(
         f3              v
 ) {
-        return scale3(v, 1.f / length3(v));
+        return scale3(v, 1.0 / length3(v));
 }
 
 f3 atten3(
