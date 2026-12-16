@@ -5,6 +5,7 @@
 
 #include "util.h"
 #include "world.h"
+#include "cli.h"
 
 #define PI 3.1415926535
 
@@ -12,22 +13,6 @@ static f3 sky = { 0.5, 0.7, 1.0 };
 static f3 dark = { 0.05, 0.05, 0.05 };
 
 static FILE *imgf;
-
-static struct {
-// Can be set by user:
-        int             res     ;       // Resolution.
-        double          f_width ;       // Width of focal plane in render space.
-        double          f_aspect;       // Focal aspect ratio.
-        double          f_length;       // Focal length.
-// Calculated:
-        double          f_height;       // Height of focal plane in render space (calculated).
-        int             img_w   ;       // Width of output image.
-        int             img_h   ;       // Height of output image.
-        f3              pos     ;       // Camera position in render space.
-        f3              p00     ;       // Position of pixel 0,0 in render space.
-        f3              f_du    ;       // Vector along x of render plane.
-        f3              f_dv    ;       // Vector down y of render plane.
-} cam;
 
 struct ray {
         f3              org     ;       // Origin.
@@ -40,11 +25,6 @@ struct hitrec {
         struct sphere  *S       ;       // Sphere collided with. NULL if miss.
 };
         
-
-
-static int bounces;
-static int samples;
-
 int init_img(void) {
         imgf = fopen("img.ppm", "w");
         if (!imgf) {
@@ -113,7 +93,7 @@ f3 sample_px(
 ) {
         struct hitrec rec;
         f3 col = { 1.0, 1.0, 1.0 };
-        for (int i = 0; i < bounces; ++i) {
+        for (int i = 0; i < cam.bounces; ++i) {
                 rec = transmit(r);
                 if (!rec.S) {
                         double a = 0.5 * (normalise3(r.dir).y + 1.0);
@@ -155,7 +135,7 @@ void render_px(
         f3 col = { 0.0, 0.0, 0.0 };
         struct ray r;
 
-        for (int s = 0; s < samples; ++s) {
+        for (int s = 0; s < cam.samples; ++s) {
                 r.org = cam.pos;
                 r.dir = sub3(add3(cam.p00, _f3(
                         cam.f_du.x * ((RNDf() - 0.5) + x),
@@ -164,7 +144,7 @@ void render_px(
                 )), r.org);
                 col = add3(col, sample_px(r));
         }
-        col = scale3(col, 1.0 / (double)samples);
+        col = scale3(col, 1.0 / (double)cam.samples);
         col.x = sqrtf(col.x);
         col.y = sqrtf(col.y);
         col.z = sqrtf(col.z);
@@ -181,11 +161,13 @@ void render_px(
         fprintf(imgf, "%d %d %d\n", (int)col.x, (int)col.y, (int)col.z);
 }
 
-int main(void) {
-        cam.res      = 800;
-        cam.f_aspect = 1.2;
-        cam.f_length = 0.7;
-        cam.f_width  = 1.0;
+int main(
+        int             argc    ,
+        char          **argv
+) {
+        int w = cli(argc, argv);
+        create_world(w);
+
         cam.f_height = cam.f_width / cam.f_aspect;
         if (cam.f_aspect >= 1) {
                 cam.img_w = cam.res;
@@ -204,11 +186,6 @@ int main(void) {
                  0.0
         );
 
-        bounces = 100;
-        samples = 100;
-
-        create_world1();
-
         if (!init_img()) {
                 return 0;
         }
@@ -221,7 +198,7 @@ int main(void) {
 
         clock_t timer = clock();
 
-        printf("Rendering to `img.ppm`.\n");
+        printf("Rendering world %d to `img.ppm`.\n", w);
         for (int y = 0; y < cam.img_h; ++y) {
                 if (y / stage_w > stage) {
                         stage++;
